@@ -24,4 +24,5 @@ do
     using header.define filter "^CJSON_.+$"
     using header.extern filter "^cJSON_(.+)$"
     using header.typedef filter "^cJSON_(.+)$"
+    from header.typedef let cJSON
     local-scope;
