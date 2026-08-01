@@ -40,9 +40,6 @@ fn install (version)
 bindings :=
     download "https://raw.githubusercontent.com/ScopesCommunity/eo-packages/main/bindings/jansson.sc"
 
-license-git :=
-    download "https://raw.githubusercontent.com/akheron/jansson/refs/heads/{VERSION-GIT}/LICENSE"
-
 package jansson
     summary SUMMARY
     version VERSION-RELEASE
@@ -64,5 +61,5 @@ package jansson-git
     in "/include" "{preinstall-dir}/include"
     alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-nolink.so"
     alias "/include/jansson.c" "{preinstall-dir}/jansson.c"
-    alias "/licenses/jansson.txt" license-git
+    alias "/licenses/jansson.txt" "{preinstall-dir}/LICENSE"
     alias "/lib/scopes/packages/jansson.sc" bindings
