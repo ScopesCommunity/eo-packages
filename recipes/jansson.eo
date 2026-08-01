@@ -1,0 +1,68 @@
+VERSION-GIT := "master"
+VERSION-RELEASE := "v2.15.1"
+SUMMARY := "C library for encoding, decoding and manipulating JSON data"
+
+update-url "https://raw.githubusercontent.com/ScopesCommunity/eo-packages/main/recipes/jansson.eo"
+
+fn install (version)
+    then
+        url := "https://github.com/akheron/jansson/archive/{version}.zip"
+        source := (commonpath (extract (download url)))
+        build-dir := (mkdir "{source}/build")
+        cmd := (shell source)
+        cmd "autoreconf -i"
+        cmd "./configure --prefix {build-dir}"
+        cmd "make -j{cpu-core-count} && make install"
+        cmd := (shell build-dir)
+        cmd "cp $(readlink -e ./lib/libjansson.so) ./lib/libjansson-nolink.so"
+
+        # Jansson has some of its functionality as static inline functions, which we can't use. So we'll
+        # generate an auxiliary C file that has those defined as normal functions that you can include
+        # and link instead.
+        # matches the function body, using a non indentated } as terminator.
+        function-body-pattern := 
+            """"(?s)static JSON_INLINE (?!enum )(.*?\n})\
+        # static JSON_INLINE <type> *?<function_name>(
+        function-name-pattern := 
+            """"static JSON_INLINE (?!enum )\S+ \*?([^( ]+)\
+
+        cfile := (tempfile "")
+        names-file := (tempfile "")
+        cmd "cat {build-dir}/include/jansson.h | pcre2grep -O '$1' \"{function-name-pattern}\" > {names-file}"
+        cmd "cat {names-file} | xargs -I[] echo \"#define\" [] []\"_unused\" >> {cfile}"
+        cmd "echo \"#include <jansson.h>\" >> {cfile}"
+        cmd "cat {names-file} | xargs -I[] echo \"#\"undef [] >> {cfile}"
+        cmd "cat {build-dir}/include/jansson.h | pcre2grep -M -O '$1' \"{function-body-pattern}\" >> {cfile}"
+        cmd "cp {cfile} ./jansson.c"
+        cmd "cp ../LICENSE ./LICENSE"
+        build-dir
+
+bindings :=
+    download "https://raw.githubusercontent.com/ScopesCommunity/eo-packages/main/bindings/jansson.sc"
+
+license-git :=
+    download "https://raw.githubusercontent.com/akheron/jansson/refs/heads/{VERSION-GIT}/LICENSE"
+
+package jansson
+    summary SUMMARY
+    version VERSION-RELEASE
+    platform linux unknown
+
+    preinstall-dir := (install VERSION-RELEASE)
+    in "/" "{preinstall-dir}/include"
+    alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-nolink.so"
+    alias "/include/jansson.c" "{preinstall-dir}/jansson.c"
+    alias "/licenses/jansson.txt" "{preinstall-dir}/LICENSE"
+    alias "/lib/scopes/packages/jansson.sc" bindings
+
+package jansson-git
+    summary SUMMARY
+    version VERSION-GIT
+    platform linux unknown
+
+    preinstall-dir := (install VERSION-GIT)
+    in "/include" "{preinstall-dir}/include"
+    alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-nolink.so"
+    alias "/include/jansson.c" "{preinstall-dir}/jansson.c"
+    alias "/licenses/jansson.txt" license-git
+    alias "/lib/scopes/packages/jansson.sc" bindings
