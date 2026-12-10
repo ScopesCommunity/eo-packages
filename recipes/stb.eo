@@ -6,61 +6,43 @@ SUMMARY := "stb single-file public domain libraries for C/C++"
 
 update-url "https://raw.githubusercontent.com/ScopesCommunity/eo-packages/main/recipes/stb.eo"
 
-amalgamated-source :=
-    tempfile
-        """"#define STB_HEXWAVE_IMPLEMENTATION
-            #include "stb_hexwave.h"
-
-            #define STB_IMAGE_IMPLEMENTATION
-            #include "stb_image.h"
-
-            #define STB_RECT_PACK_IMPLEMENTATION
-            #include "stb_rect_pack.h"
-
-            #define STB_TRUETYPE_IMPLEMENTATION
-            #include "stb_truetype.h"
-
-            #define STB_IMAGE_WRITE_IMPLEMENTATION
-            #include "stb_image_write.h"
-
-            #define STB_IMAGE_RESIZE_IMPLEMENTATION
-            #include "stb_image_resize2.h"
-
-            #define STB_SPRINTF_IMPLEMENTATION
-            #include "stb_sprintf.h"
-
-            #define STB_VOXEL_RENDER_IMPLEMENTATION
-            #define STBVOX_CONFIG_MODE 0
-            #include "stb_voxel_render.h"
-
-            #define STB_DXT_IMPLEMENTATION
-            #include "stb_dxt.h"
-
-            // Currently doesn't compile
-            // #define STB_HERRINGBONE_WANG_TILE_IMPLEMENTATION
-            // #include "stb_herringbone_wang_tile.h"
-
-            #define STB_C_LEXER_IMPLEMENTATION
-            #include "stb_c_lexer.h"
-
-            #define STB_DIVIDE_IMPLEMENTATION
-            #include "stb_divide.h"
-
-            #define STB_LEAKCHECK_IMPLEMENTATION
-            #include "stb_leakcheck.h"
-
-            #define STB_INCLUDE_IMPLEMENTATION
-            #define STB_INCLUDE_LINE_GLSL
-            #include "stb_include.h"
-
 archive := (download "https://github.com/nothings/stb/archive/{VERSION}.tar.gz")
+stb-sprintf := (download "https://raw.githubusercontent.com/nothings/stb_sprintf/refs/heads/main/stb_sprintf.h")
+stb-image-resize := (download "https://raw.githubusercontent.com/nothings/stb_image_resize/refs/heads/main/stb_image_resize2.h")
 source-path := (commonpath (extract archive))
+
+preinstall-dir := (tempdir)
+fn object (source impl-define)
+    cmd := (shell preinstall-dir)
+    cmd "gcc -c -O2 -fPIC -x c {source} -D{impl-define}"
+
+static-library :=
+    then
+        object "{source-path}/stb_hexwave.h" "STB_HEXWAVE_IMPLEMENTATION"
+        object "{source-path}/stb_image.h" "STB_IMAGE_IMPLEMENTATION"
+        object "{source-path}/stb_rect_pack.h" "STB_RECT_PACK_IMPLEMENTATION"
+        object "{source-path}/stb_truetype.h" "STB_TRUETYPE_IMPLEMENTATION"
+        object "{source-path}/stb_image_write.h" "STB_IMAGE_WRITE_IMPLEMENTATION"
+        object stb-image-resize "STB_IMAGE_RESIZE_IMPLEMENTATION"
+        object stb-sprintf "STB_SPRINTF_IMPLEMENTATION"
+        object "{source-path}/stb_voxel_render.h" "STB_VOXEL_RENDER_IMPLEMENTATION"
+        object "{source-path}/stb_dxt.h" "STB_DXT_IMPLEMENTATION"
+        object "{source-path}/stb_c_lexer.h" "STB_C_LEXER_IMPLEMENTATION"
+        object "{source-path}/stb_divide.h" "STB_DIVIDE_IMPLEMENTATION"
+        object "{source-path}/stb_leakcheck.h" "STB_LEAKCHECK_IMPLEMENTATION"
+        object "{source-path}/stb_vorbis.c" "DUMMY_NO_DEFINE"
+        cmd := (shell preinstall-dir)
+        # needs 2 impl defines
+        cmd "gcc -c -O2 -fPIC -x c {source-path}/stb_include.h -DSTB_INCLUDE_IMPLEMENTATION -DSTB_INCLUDE_LINE_GLSL"
+        cmd "ar rcs libstb.a *.o"
+        "{preinstall-dir}/libstb.a"
 
 fn shared-library (libname)
     then
-        bindir := (mkdir "{source-path}/build")
+        bindir := (tempdir)
         cmd := (shell bindir)
-        cmd "gcc -shared -fPIC -O2 -o {libname} -I.. -x c {amalgamated-source} ../stb_vorbis.c"
+        cmd "cp {static-library} ./libstb.a"
+        cmd "gcc -shared -o {libname} -L. -Wl,--whole-archive -l:libstb.a -Wl,--no-whole-archive"
         "{bindir}/{libname}"
 
 bindings := (commonpath (extract (download "https://github.com/ScopesCommunity/eo-packages/archive/master.tar.gz")))
@@ -72,17 +54,17 @@ package stb
 
     libname := "libstb.so"
     alias "/lib/{libname}" (shared-library libname)
+    alias "/lib/libstb.a" static-library
 
     alias "/include/stb_hexwave.h" "{source-path}/stb_hexwave.h"
     alias "/include/stb_image.h" "{source-path}/stb_image.h"
     alias "/include/stb_rect_pack.h" "{source-path}/stb_rect_pack.h"
     alias "/include/stb_truetype.h" "{source-path}/stb_truetype.h"
     alias "/include/stb_image_write.h" "{source-path}/stb_image_write.h"
-    alias "/include/stb_image_resize2.h" "{source-path}/stb_image_resize2.h"
-    alias "/include/stb_sprintf.h" "{source-path}/stb_sprintf.h"
+    alias "/include/stb_image_resize2.h" stb-image-resize
+    alias "/include/stb_sprintf.h" stb-sprintf
     alias "/include/stb_voxel_render.h" "{source-path}/stb_voxel_render.h"
     alias "/include/stb_dxt.h" "{source-path}/stb_dxt.h"
-    # alias "/include/stb_herringbone_wang_tile.h" "{source-path}/stb_herringbone_wang_tile.h"
     alias "/include/stb_c_lexer.h" "{source-path}/stb_c_lexer.h"
     alias "/include/stb_divide.h" "{source-path}/stb_divide.h"
     alias "/include/stb_leakcheck.h" "{source-path}/stb_leakcheck.h"
@@ -98,6 +80,7 @@ package stb
 
     libname := "stb.dll"
     alias "/lib/{libname}" (shared-library libname)
+    alias "/lib/libstb.a" static-library
 
     alias "/include/stb_hexwave.h" "{source-path}/stb_hexwave.h"
     alias "/include/stb_image.h" "{source-path}/stb_image.h"
@@ -108,7 +91,6 @@ package stb
     alias "/include/stb_sprintf.h" "{source-path}/stb_sprintf.h"
     alias "/include/stb_voxel_render.h" "{source-path}/stb_voxel_render.h"
     alias "/include/stb_dxt.h" "{source-path}/stb_dxt.h"
-    # alias "/include/stb_herringbone_wang_tile.h" "{source-path}/stb_herringbone_wang_tile.h"
     alias "/include/stb_c_lexer.h" "{source-path}/stb_c_lexer.h"
     alias "/include/stb_divide.h" "{source-path}/stb_divide.h"
     alias "/include/stb_leakcheck.h" "{source-path}/stb_leakcheck.h"
