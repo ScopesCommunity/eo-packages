@@ -5,12 +5,26 @@ update-url "https://github.com/ScopesCommunity/eo-packages/raw/refs/heads/main/r
 
 archive := (download "https://github.com/wareya/Remimu/archive/{VERSION}.tar.gz")
 source-path := (commonpath (extract archive))
+bindir := (mkdir "{source-path}/build")
+
+implementation-source :=
+    tempfile
+        """"#define REMIMU_FUNC_VISIBILITY extern
+            #define REMIMU_CONST_VISIBILITY const
+            #define REMIMU_LOG_ERROR(n)
+            #include "remimu.h"
 
 fn shared-library (libname)
     then
-        bindir := (mkdir "{source-path}/build")
         cmd := (shell bindir)
-        cmd "gcc -shared -fPIC -O2 -o {libname} -DREMIMU_FUNC_VISIBILITY=extern -I.. -x c {source-path}/remimu.h"
+        cmd "gcc -shared -fPIC -O2 -o {libname} -I.. -x c {implementation-source}"
+        "{bindir}/{libname}"
+
+fn static-library (libname)
+    then
+        cmd := (shell bindir)
+        cmd "gcc -I.. -O2 -g -c -o remimu.o -x c {implementation-source}"
+        cmd "ar rcs {libname} remimu.o"
         "{bindir}/{libname}"
 
 bindings :=
@@ -21,8 +35,9 @@ package remimu
     platform linux unknown
     version VERSION
 
-    libname := "libremimu.so"
-    alias "/lib/{libname}" (shared-library libname)
+    libname := "libremimu"
+    alias "/lib/{libname}.so" (shared-library "{libname}.so")
+    alias "/lib/{libname}.a" (static-library "{libname}.a")
 
     alias "/include/remimu.h" "{source-path}/remimu.h"
     alias "/lib/scopes/packages/remimu.sc" bindings
@@ -32,8 +47,9 @@ package remimu
     platform windows-mingw
     version VERSION
 
-    libname := "remimu.dll"
-    alias "/lib/{libname}" (shared-library libname)
+    libname := "remimu"
+    alias "/lib/{libname}.dll" (shared-library "{libname}.dll")
+    alias "/lib/{libname}.a" (static-library "{libname}.a")
 
     alias "/include/remimu.h" "{source-path}/remimu.h"
     alias "/lib/scopes/packages/remimu.sc" bindings
