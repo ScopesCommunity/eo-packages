@@ -11,12 +11,19 @@ build-path :=
     commonpath
         extract archive
 
-fn artifact (name)
+fn shared-library (name)
     then
         build-command :=
             shell "{build-path}"
-        build-command "gcc -shared -O2 -o {name} volk.c"
+        build-command "gcc -shared -O2 --std=c2x -fPIC -DVOLK_DEFAULT_VISIBILITY -DVOLK_USE_DEEPBIND -o {name} volk.c"
         "{build-path}/{name}"
+
+static-library :=
+    then
+        cmd := (shell "{build-path}")
+        cmd "gcc -O2 -g -c --std=c2x -o libvolk.o volk.c"
+        cmd "ar rcs libvolk.a libvolk.o"
+        "{build-path}/libvolk.a"
 
 bindings :=
     download "https://raw.githubusercontent.com/ScopesCommunity/eo-packages/main/bindings/volk.sc"
@@ -28,8 +35,9 @@ package volk
     platform windows-mingw
     version VERSION
 
-    alias "/lib/libvolk.dll" (artifact "libvolk.dll")
     alias "/lib/scopes/packages/volk.sc" bindings
+    alias "/lib/libvolk.dll" (shared-library "libvolk.dll")
+    alias "/lib/libvolk.a" static-library
     alias "/include/volk.h" "{build-path}/volk.h"
     alias "/licenses/volk.txt" license
 
@@ -38,7 +46,8 @@ package volk
     platform linux unknown
     version VERSION
 
-    alias "/lib/libvolk.so" (artifact "libvolk.so")
     alias "/lib/scopes/packages/volk.sc" bindings
+    alias "/lib/libvolk.so" (shared-library "libvolk.so")
+    alias "/lib/libvolk.a" static-library
     alias "/include/volk.h" "{build-path}/volk.h"
     alias "/licenses/volk.txt" license
