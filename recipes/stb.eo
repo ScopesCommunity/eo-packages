@@ -13,25 +13,27 @@ source-path := (commonpath (extract archive))
 
 preinstall-dir := (tempdir)
 fn object (source impl-define)
-    cmd := (shell preinstall-dir)
-    cmd "gcc -c -O2 -fPIC -x c {source} -D{impl-define}"
+    then
+        cmd := (shell preinstall-dir)
+        cmd "gcc -c -O2 -fPIC -x c {source} -D{impl-define}"
 
 static-library :=
     then
+        cmd := (shell preinstall-dir)
+        # this one needs to be a specific file name, due to a recursive include
+        cmd "cp {stb-image-resize} {source-path}/stb_image_resize2.h"
         object "{source-path}/stb_hexwave.h" "STB_HEXWAVE_IMPLEMENTATION"
         object "{source-path}/stb_image.h" "STB_IMAGE_IMPLEMENTATION"
         object "{source-path}/stb_rect_pack.h" "STB_RECT_PACK_IMPLEMENTATION"
         object "{source-path}/stb_truetype.h" "STB_TRUETYPE_IMPLEMENTATION"
         object "{source-path}/stb_image_write.h" "STB_IMAGE_WRITE_IMPLEMENTATION"
-        object stb-image-resize "STB_IMAGE_RESIZE_IMPLEMENTATION"
+        object "{source-path}/stb_image_resize2.h" "STB_IMAGE_RESIZE_IMPLEMENTATION"
         object stb-sprintf "STB_SPRINTF_IMPLEMENTATION"
-        object "{source-path}/stb_voxel_render.h" "STB_VOXEL_RENDER_IMPLEMENTATION"
         object "{source-path}/stb_dxt.h" "STB_DXT_IMPLEMENTATION"
         object "{source-path}/stb_c_lexer.h" "STB_C_LEXER_IMPLEMENTATION"
         object "{source-path}/stb_divide.h" "STB_DIVIDE_IMPLEMENTATION"
         object "{source-path}/stb_leakcheck.h" "STB_LEAKCHECK_IMPLEMENTATION"
         object "{source-path}/stb_vorbis.c" "DUMMY_NO_DEFINE"
-        cmd := (shell preinstall-dir)
         # needs 2 impl defines
         cmd "gcc -c -O2 -fPIC -x c {source-path}/stb_include.h -DSTB_INCLUDE_IMPLEMENTATION -DSTB_INCLUDE_LINE_GLSL"
         cmd "ar rcs libstb.a *.o"
@@ -80,7 +82,6 @@ package stb
 
     libname := "stb.dll"
     alias "/lib/{libname}" (shared-library libname)
-    alias "/lib/libstb.a" static-library
 
     alias "/include/stb_hexwave.h" "{source-path}/stb_hexwave.h"
     alias "/include/stb_image.h" "{source-path}/stb_image.h"
