@@ -14,26 +14,38 @@ fn install (version)
         cmd "./configure --prefix {build-dir}"
         cmd "make -j{cpu-core-count} && make install"
         cmd := (shell build-dir)
-        cmd "cp $(readlink -e ./lib/libjansson.so) ./lib/libjansson-nolink.so"
 
         # Jansson has some of its functionality as static inline functions, which we can't use. So we'll
-        # generate an auxiliary C file that has those defined as normal functions that you can include
-        # and link instead.
+        # generate an auxiliary C file that has those defined as normal functions.
         # matches the function body, using a non indentated } as terminator.
-        function-body-pattern := 
+        function-body-pattern :=
             """"(?s)static JSON_INLINE (?!enum )(.*?\n})\
         # static JSON_INLINE <type> *?<function_name>(
-        function-name-pattern := 
+        function-name-pattern :=
             """"static JSON_INLINE (?!enum )\S+ \*?([^( ]+)\
 
         cfile := (tempfile "")
         names-file := (tempfile "")
-        cmd "cat {build-dir}/include/jansson.h | pcre2grep -O '$1' \"{function-name-pattern}\" > {names-file}"
+        header-file := "{build-dir}/include/jansson.h"
+        cmd "cat {header-file} | pcre2grep -O '$1' \"{function-name-pattern}\" > {names-file}"
         cmd "cat {names-file} | xargs -I[] echo \"#define\" [] []\"_unused\" >> {cfile}"
         cmd "echo \"#include <jansson.h>\" >> {cfile}"
         cmd "cat {names-file} | xargs -I[] echo \"#\"undef [] >> {cfile}"
         cmd "cat {build-dir}/include/jansson.h | pcre2grep -M -O '$1' \"{function-body-pattern}\" >> {cfile}"
         cmd "cp {cfile} ./jansson.c"
+        cmd "cc -O2 -g -c -x c ./jansson.c -I{source}/src -o jansson-extras.o"
+
+        # then we create a new shared library using our added functions and joining with the static library
+          we built earlier.
+        cmd "cc -shared -fPIC -O2 -o ./lib/libjansson-full.so ./jansson-extras.o -Wl,--whole-archive -L./lib/libjansson.a -Wl,--no-whole-archive"
+        # also extract the static library and rebuild it with the new functions.
+        archive-dir := (tempdir)
+        archive-cmd := (shell archive-dir)
+        archive-cmd
+            "ar -xf {build-dir}/lib/libjansson.a"
+        archive-cmd "cp {build-dir}/jansson-extras.o ./"
+        archive-cmd "ar rcs libjansson.a *.o"
+        cmd "cp -f {archive-dir}/libjansson.a ./lib/libjansson.a"
         cmd "cp ../LICENSE ./LICENSE"
         build-dir
 
@@ -47,8 +59,9 @@ package jansson
 
     preinstall-dir := (install VERSION-RELEASE)
     in "/" "{preinstall-dir}/include"
-    alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-nolink.so"
-    alias "/include/jansson.c" "{preinstall-dir}/jansson.c"
+    alias "/include/jansson-no-inlines.h" "{preinstall-dir}/jansson.c"
+    alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-full.so"
+    alias "/lib/libjansson.a" "{preinstall-dir}/lib/libjansson.a"
     alias "/licenses/jansson.txt" "{preinstall-dir}/LICENSE"
     alias "/lib/scopes/packages/jansson.sc" bindings
 
@@ -58,8 +71,9 @@ package jansson-git
     platform linux unknown
 
     preinstall-dir := (install VERSION-GIT)
-    in "/include" "{preinstall-dir}/include"
-    alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-nolink.so"
-    alias "/include/jansson.c" "{preinstall-dir}/jansson.c"
+    in "/" "{preinstall-dir}/include"
+    alias "/include/jansson-no-inlines.h" "{preinstall-dir}/jansson.c"
+    alias "/lib/libjansson.so" "{preinstall-dir}/lib/libjansson-full.so"
+    alias "/lib/libjansson.a" "{preinstall-dir}/lib/libjansson.a"
     alias "/licenses/jansson.txt" "{preinstall-dir}/LICENSE"
     alias "/lib/scopes/packages/jansson.sc" bindings

@@ -7,8 +7,8 @@ default
 using import include
 
 header :=
-    include "jansson.c"
-        options ("-L" .. project-dir .. "/lib") "-ljansson"
+    include "jansson-no-inlines.h"
+        options "-ljansson"
 
 do
     !header := header
