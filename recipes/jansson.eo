@@ -11,7 +11,7 @@ fn install (version)
         build-dir := (mkdir "{source}/build")
         cmd := (shell source)
         cmd "autoreconf -i"
-        cmd "./configure --prefix {build-dir}"
+        cmd "./configure --prefix {build-dir} --enable-shared CFLAGS=-fPIC"
         cmd "make -j{cpu-core-count} && make install"
         cmd := (shell build-dir)
 
@@ -33,12 +33,9 @@ fn install (version)
         cmd "cat {names-file} | xargs -I[] echo \"#\"undef [] >> {cfile}"
         cmd "cat {build-dir}/include/jansson.h | pcre2grep -M -O '$1' \"{function-body-pattern}\" >> {cfile}"
         cmd "cp {cfile} ./jansson.c"
-        cmd "cc -O2 -g -c -x c ./jansson.c -I{source}/src -o jansson-extras.o"
+        cmd "cc -O2 -fPIC -g -c -x c ./jansson.c -I{source}/src -o jansson-extras.o"
 
-        # then we create a new shared library using our added functions and joining with the static library
-          we built earlier.
-        cmd "cc -shared -fPIC -O2 -o ./lib/libjansson-full.so ./jansson-extras.o -Wl,--whole-archive -L./lib/libjansson.a -Wl,--no-whole-archive"
-        # also extract the static library and rebuild it with the new functions.
+        # extract the static library and add the new functions.
         archive-dir := (tempdir)
         archive-cmd := (shell archive-dir)
         archive-cmd
@@ -46,6 +43,9 @@ fn install (version)
         archive-cmd "cp {build-dir}/jansson-extras.o ./"
         archive-cmd "ar rcs libjansson.a *.o"
         cmd "cp -f {archive-dir}/libjansson.a ./lib/libjansson.a"
+
+        # then we create a new shared library from the newly created static library.
+        cmd "cc -shared -o ./lib/libjansson-full.so -L./lib -Wl,--whole-archive -l:libjansson.a -Wl,--no-whole-archive"
         cmd "cp ../LICENSE ./LICENSE"
         build-dir
 
